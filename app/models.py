@@ -59,6 +59,11 @@ class Incident(Base):
     )
     resolved_at = Column(DateTime(timezone=True), nullable=True)
     updates = relationship("IncidentUpdate", order_by="IncidentUpdate.created_at")
+    services = relationship(
+        "Service",
+        secondary="incident_services",
+        viewonly=True,
+    )
 
 
 class IncidentUpdate(Base):

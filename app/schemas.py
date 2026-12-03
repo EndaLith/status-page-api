@@ -122,3 +122,10 @@ class MaintenanceRead(BaseModel):
     description: str
     started_at: datetime
     ended_at: datetime
+
+
+class ServiceStatus(BaseModel):
+    id: int
+    name: str
+    criticality: str
+    current_status: str

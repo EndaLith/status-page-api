@@ -29,12 +29,14 @@ from app.schemas import (
     MaintenanceRead,
     ServiceCreate,
     ServiceRead,
+    ServiceStatus,
     Token,
     UptimeRead,
     UserCreate,
     UserRead,
 )
 from app.security import create_access_token, hash_password, verify_password
+from app.status_rules import compute_status
 
 app = FastAPI(title="Status Page API")
 
@@ -368,3 +370,42 @@ def list_maintenance(
     if upcoming:
         query = query.filter(MaintenanceWindow.ended_at >= datetime.now(UTC))
     return query.order_by(MaintenanceWindow.started_at.asc()).all()
+
+
+@app.get("/status", response_model=list[ServiceStatus])
+def get_status(db: Session = Depends(get_db)):
+    now = datetime.now(UTC)
+    services = (
+        db.query(Service).filter(Service.is_active == True).order_by(Service.name).all()
+    )
+
+    lates_check = (
+        db.query(HealthCheck)
+        .distinct(HealthCheck.service_id)
+        .order_by(HealthCheck.service_id, HealthCheck.checked_at.desc())
+        .all()
+    )
+    lates = {check.service_id: check for check in lates_check}
+
+    in_window = (
+        db.query(MaintenanceWindow.service_id)
+        .filter(
+            MaintenanceWindow.started_at <= now,
+            MaintenanceWindow.ended_at >= now,
+        )
+        .all()
+    )
+    under_maintenance = {row.service_id for row in in_window}
+    return [
+        ServiceStatus(
+            id=service.id,
+            name=service.name,
+            criticality=service.criticality,
+            current_status=compute_status(
+                lates.get(service.id),
+                service.id in under_maintenance,
+                now,
+            ),
+        )
+        for service in services
+    ]
