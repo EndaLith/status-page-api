@@ -129,3 +129,21 @@ class ServiceStatus(BaseModel):
     name: str
     criticality: str
     current_status: str
+    uptime_percent: float | None = None
+
+
+class ServiceBrief(BaseModel):
+    id: int
+    name: str
+
+
+class IncidentForStatus(IncidentRead):
+    service: list[ServiceBrief]
+    updates: list[IncidentUpdatesRead]
+
+
+class StatusPage(BaseModel):
+    overall: str
+    services: list[ServiceStatus]
+    active_incidents: list[IncidentForStatus]
+    upcoming_maintenance: list[MaintenanceRead]
