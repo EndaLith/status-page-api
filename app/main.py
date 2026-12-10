@@ -30,13 +30,14 @@ from app.schemas import (
     ServiceCreate,
     ServiceRead,
     ServiceStatus,
+    StatusPage,
     Token,
     UptimeRead,
     UserCreate,
     UserRead,
 )
 from app.security import create_access_token, hash_password, verify_password
-from app.status_rules import compute_status
+from app.status_rules import compute_overall, compute_status
 
 app = FastAPI(title="Status Page API")
 
@@ -372,22 +373,33 @@ def list_maintenance(
     return query.order_by(MaintenanceWindow.started_at.asc()).all()
 
 
-@app.get("/status", response_model=list[ServiceStatus])
+@app.get("/status", response_model=StatusPage)
 def get_status(db: Session = Depends(get_db)):
     now = datetime.now(UTC)
+
     services = (
         db.query(Service).filter(Service.is_active == True).order_by(Service.name).all()
     )
 
-    lates_check = (
+    latest_at = (
+        db.query(HealthCheck.service_id, func.max(HealthCheck.checked_at).label("at"))
+        .group_by(HealthCheck.service_id)
+        .subquery()
+    )
+    latest_rows = (
         db.query(HealthCheck)
-        .distinct(HealthCheck.service_id)
-        .order_by(HealthCheck.service_id, HealthCheck.checked_at.desc())
+        .join(
+            latest_at,
+            and_(
+                HealthCheck.service_id == latest_at.c.service_id,
+                HealthCheck.checked_at == latest_at.c.at,
+            ),
+        )
         .all()
     )
-    lates = {check.service_id: check for check in lates_check}
+    latest = {row.service_id: row for row in latest_rows}
 
-    in_window = (
+    windows = (
         db.query(MaintenanceWindow.service_id)
         .filter(
             MaintenanceWindow.started_at <= now,
@@ -395,17 +407,46 @@ def get_status(db: Session = Depends(get_db)):
         )
         .all()
     )
-    under_maintenance = {row.service_id for row in in_window}
-    return [
+    under_maintenance = {row.service_id for row in windows}
+    since = now - timedelta(days=30)
+    in_maintenance = exists().where(
+        and_(
+            MaintenanceWindow.service_id == HealthCheck.service_id,
+            HealthCheck.checked_at >= MaintenanceWindow.started_at,
+            HealthCheck.checked_at <= MaintenanceWindow.ended_at,
+        )
+    )
+    uptime_rows = (
+        db.query(
+            HealthCheck.service_id,
+            func.count(HealthCheck.id),
+            func.count(HealthCheck.id).filter(HealthCheck.is_up.is_(True)),
+        )
+        .filter(HealthCheck.checked_at >= since, ~in_maintenance)
+        .group_by(HealthCheck.service_id)
+        .all()
+    )
+    uptime = {
+        service_id: None if total == 0 else round(up / total * 100, 2)
+        for service_id, total, up in uptime_rows
+    }
+    statuses = [
         ServiceStatus(
             id=service.id,
             name=service.name,
             criticality=service.criticality,
             current_status=compute_status(
-                lates.get(service.id),
+                latest.get(service.id),
                 service.id in under_maintenance,
                 now,
             ),
+            uptime_percent=uptime.get(service.id),
         )
         for service in services
     ]
+    return StatusPage(
+        overall=compute_overall([s.current_status for s in statuses]),
+        services=statuses,
+        active_incidents=[],
+        upcoming_maintenance=[],
+    )

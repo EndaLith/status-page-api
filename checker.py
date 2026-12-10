@@ -80,6 +80,6 @@ if __name__ == "__main__":
     while True:
         try:
             check_all()
-        except Exception as exc: # noqa: BLE001 - a failed run must not stop the loop
+        except Exception as exc:  # noqa: BLE001 - a failed run must not stop the loop
             print(f"run failed: {exc}")
         time.sleep(300)
