@@ -4,7 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import and_, exists, func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin
@@ -430,6 +430,13 @@ def get_status(db: Session = Depends(get_db)):
         service_id: None if total == 0 else round(up / total * 100, 2)
         for service_id, total, up in uptime_rows
     }
+    incidents = (
+        db.query(Incident)
+        .options(selectinload(Incident.services))
+        .filter(Incident.resolved_at.is_(None))
+        .order_by(Incident.started_at.desc())
+        .all()
+    )
     statuses = [
         ServiceStatus(
             id=service.id,
@@ -447,6 +454,6 @@ def get_status(db: Session = Depends(get_db)):
     return StatusPage(
         overall=compute_overall([s.current_status for s in statuses]),
         services=statuses,
-        active_incidents=[],
+        active_incidents=incidents,
         upcoming_maintenance=[],
     )

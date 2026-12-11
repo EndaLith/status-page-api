@@ -16,6 +16,8 @@ class ServiceRead(BaseModel):
 
 
 class ServiceCreate(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     name: str
     description: str
     url: str
@@ -23,6 +25,8 @@ class ServiceCreate(BaseModel):
 
 
 class UserCreate(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     username: str
     password: str
 
@@ -36,11 +40,15 @@ class UserRead(BaseModel):
 
 
 class Token(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     access_token: str
     token_type: str
 
 
 class HealthCheckCreate(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     is_up: bool
     response_ms: int | None = None
     message: str | None = None
@@ -58,6 +66,8 @@ class HealthCheckRead(BaseModel):
 
 
 class IncidentCreate(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     title: str
     message: str
     service_ids: list[int] = Field(min_length=1)
@@ -83,15 +93,21 @@ class IncidentUpdatesRead(BaseModel):
 
 
 class IncidentDetail(IncidentRead):
+    model_config = ConfigDict(from_attributes=True)
+
     updates: list[IncidentUpdatesRead]
 
 
 class IncidentStatusUpdate(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     status: Literal["investigating", "identified", "monitoring", "resolved"]
     message: str
 
 
 class UptimeRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     service_id: int
     days: int
     total_checks: int
@@ -100,6 +116,8 @@ class UptimeRead(BaseModel):
 
 
 class MaintenanceCreate(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     service_id: int
     title: str
     description: str
@@ -125,6 +143,8 @@ class MaintenanceRead(BaseModel):
 
 
 class ServiceStatus(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
     criticality: str
@@ -133,16 +153,23 @@ class ServiceStatus(BaseModel):
 
 
 class ServiceBrief(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
+    criticality: str
 
 
 class IncidentForStatus(IncidentRead):
-    service: list[ServiceBrief]
+    model_config = ConfigDict(from_attributes=True)
+
+    services: list[ServiceBrief]
     updates: list[IncidentUpdatesRead]
 
 
 class StatusPage(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     overall: str
     services: list[ServiceStatus]
     active_incidents: list[IncidentForStatus]
