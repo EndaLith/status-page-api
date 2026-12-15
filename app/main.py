@@ -437,6 +437,13 @@ def get_status(db: Session = Depends(get_db)):
         .order_by(Incident.started_at.desc())
         .all()
     )
+    upcoming = (
+        db.query(MaintenanceWindow)
+        .filter(MaintenanceWindow.ended_at >= now)
+        .order_by(MaintenanceWindow.started_at.asc())
+        .all()
+    )
+
     statuses = [
         ServiceStatus(
             id=service.id,
@@ -455,5 +462,5 @@ def get_status(db: Session = Depends(get_db)):
         overall=compute_overall([s.current_status for s in statuses]),
         services=statuses,
         active_incidents=incidents,
-        upcoming_maintenance=[],
+        upcoming_maintenance=upcoming,
     )
