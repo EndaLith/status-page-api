@@ -1,3 +1,7 @@
+from conftest import engine
+from sqlalchemy import event
+
+
 def create_service(client, admin_header, name="A"):
     response = client.post(
         "/services",
@@ -88,3 +92,39 @@ def test_active_incident_appears_on_status_page(client, admin_header):
     incidents = client.get("/status").json()["active_incidents"]
     titles = [i["title"] for i in incidents]
     assert "Outage" in titles
+
+
+def count_queries(fn):
+    count = 0
+
+    def listener(*args, **kwargs):
+        nonlocal count
+        count += 1
+        print(args[2])
+
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        fn()
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+
+    return count
+
+
+def test_status_uses_few_queries(client, admin_header):
+
+    service_id = create_service(client, admin_header, name="Q")
+    for i in range(3):
+        response = client.post(
+            "/incidents",
+            json={
+                "title": f"Outage {i}",
+                "message": "x",
+                "service_ids": [service_id],
+            },
+            headers=admin_header,
+        )
+        assert response.status_code == 201
+
+    count = count_queries(lambda: client.get("/status"))
+    assert count <= 9, f"too many queries: {count}"

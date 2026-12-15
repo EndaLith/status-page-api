@@ -432,7 +432,10 @@ def get_status(db: Session = Depends(get_db)):
     }
     incidents = (
         db.query(Incident)
-        .options(selectinload(Incident.services))
+        .options(
+            selectinload(Incident.services),
+            selectinload(Incident.updates),
+        )
         .filter(Incident.resolved_at.is_(None))
         .order_by(Incident.started_at.desc())
         .all()
