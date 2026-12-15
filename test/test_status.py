@@ -51,3 +51,40 @@ def test_services_are_independent(client, admin_header):
     add_checks(client, admin_header, first, [True])
     assert status_of(client, first) == "operational"
     assert status_of(client, second) == "unknown"
+
+
+def test_status_page_shape(client):
+    body = client.get("/status").json()
+
+    assert set(body) == {
+        "overall",
+        "services",
+        "active_incidents",
+        "upcoming_maintenance",
+    }
+    assert isinstance(body["services"], list)
+    assert isinstance(body["active_incidents"], list)
+    assert isinstance(body["upcoming_maintenance"], list)
+
+
+def test_overall_is_worst_status(client, admin_header):
+    up_id = create_service(client, admin_header, name="Up")
+    down_id = create_service(client, admin_header, name="Down")
+    add_checks(client, admin_header, up_id, [True])
+    add_checks(client, admin_header, down_id, [False])
+
+    assert client.get("/status").json()["overall"] == "down"
+
+
+def test_active_incident_appears_on_status_page(client, admin_header):
+    service_id = create_service(client, admin_header, name="Inc")
+    response = client.post(
+        "/incidents",
+        json={"title": "Outage", "message": "looking", "service_ids": [service_id]},
+        headers=admin_header,
+    )
+    assert response.status_code == 201
+
+    incidents = client.get("/status").json()["active_incidents"]
+    titles = [i["title"] for i in incidents]
+    assert "Outage" in titles
