@@ -13,7 +13,7 @@ def probe(url: str, timeout: float = 5.0):
     except httpx.HTTPError as error:
         return False, None, str(error)
     elapsed_ms = int((time.perf_counter() - start) * 1000)
-    if response.status_code >= 400:
+    if response.status_code >= 500:
         return False, elapsed_ms, f"HTTP {response.status_code}"
     return True, elapsed_ms, None
 
