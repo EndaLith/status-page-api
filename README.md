@@ -68,6 +68,32 @@ uvicorn app.main:app --reload
 http://127.0.0.1:8000/docs
 ```
 
+## Run with Docker
+
+Docker Compose starts the API and a PostgreSQL database together.
+
+1. Open Docker Desktop.
+2. Copy the example env file and fill in the values, including `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`:
+```powershell
+Copy-Item .env.example .env
+```
+3. Build the image and start both containers:
+```powershell
+docker compose up --build
+```
+4. Open the interactive docs in your browser:
+```text
+http://127.0.0.1:8000/docs
+```
+5. Stop the containers with `Ctrl+C`, or run them in the background:
+```powershell
+docker compose up -d
+docker compose ps
+docker compose down
+```
+
+The API container runs `alembic upgrade head` before the server starts. Inside the container, the API connects to PostgreSQL at `db:5432`; the `DATABASE_URL` in `.env` points to `localhost` and is only for local use. Database data is stored in the `pgdata` volume. `docker compose down -v` removes the volume and all data. Tests run on the host, not in Docker.
+
 ## Run the tests
 
 ```powershell
